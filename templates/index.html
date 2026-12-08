@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SOC Dashboard — {{ summary.company }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+<h1>SOC Dashboard <small>{{ summary.company }}</small></h1>
+<p class="sub">Daily view — {{ summary.date }} · <a href="{{ url_for('summary_view') }}">Daily summary</a> · <a href="{{ url_for('summary_md') }}">Download summary (.md)</a></p>
+
+<div class="warning">
+⚠️ <strong>Legal warning:</strong> demo data for one small company. Only monitor
+systems <strong>you own</strong> or have <strong>written permission</strong> to monitor.
+Defensive tool only — no exploit code, no attack features.
+</div>
+
+{% if message %}<div class="message">{{ message }}</div>{% endif %}
+
+<div class="card">
+  <h2>Today at a glance</h2>
+  <div class="row">
+    <div><span class="stat">{{ summary.alerts_open }}</span><br><span class="sub">open alerts ({{ summary.alerts_high }} HIGH)</span></div>
+    <div><span class="stat">{{ summary.vulns_open }}</span><br><span class="sub">open vulnerabilities ({{ summary.vulns_high }} HIGH)</span></div>
+    <div><span class="stat">{{ summary.patches_pending }}</span><br><span class="sub">patches pending ({{ summary.patches_overdue }} overdue)</span></div>
+    <div><span class="stat">{{ summary.users_no_mfa }}/{{ summary.users }}</span><br><span class="sub">users without MFA</span></div>
+    <div><span class="stat">{{ summary.backups_failed }}</span><br><span class="sub">failed backups</span></div>
+    <div><span class="stat">{{ summary.assets }}</span><br><span class="sub">assets</span></div>
+  </div>
+  <h3>Open alerts by severity</h3>
+  {% for sev in ['HIGH','MEDIUM','LOW'] %}
+    {% set n = summary.alerts_by_severity.get(sev, 0) %}
+    <div>{{ sev }} ({{ n }})</div>
+    <div class="bar-wrap"><div class="bar" style="width: {{ (n * 100 / (summary.alerts_open or 1)) | round(0) }}%; {% if sev=='HIGH' %}background:#ff7b72{% elif sev=='MEDIUM' %}background:#d29922{% endif %}"></div></div>
+  {% endfor %}
+  <h3>Open vulnerabilities by severity</h3>
+  {% for sev in ['HIGH','MEDIUM','LOW'] %}
+    {% set n = summary.vulns_by_severity.get(sev, 0) %}
+    <div>{{ sev }} ({{ n }})</div>
+    <div class="bar-wrap"><div class="bar" style="width: {{ (n * 100 / (summary.vulns_open or 1)) | round(0) }}%; {% if sev=='HIGH' %}background:#ff7b72{% elif sev=='MEDIUM' %}background:#d29922{% endif %}"></div></div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2>Open alerts</h2>
+  <form method="get" action="{{ url_for('index') }}">
+    <select name="severity" style="width:auto">
+      <option value="">All severities</option>
+      {% for s in ['HIGH','MEDIUM','LOW'] %}
+      <option value="{{ s }}" {% if severity==s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Filter</button>
+  </form>
+  <table>
+    <tr><th>Severity</th><th>Title</th><th>Source</th><th>Date</th><th>Action</th></tr>
+    {% for a in alerts %}
+    <tr>
+      <td class="sev-{{ a.severity }}">{{ a.severity }}</td>
+      <td>{{ a.title }}<br><span class="sub">{{ a.detail }}</span></td>
+      <td>{{ a.source }}</td>
+      <td>{{ a.created_at }}</td>
+      <td><form action="{{ url_for('alert_status', alert_id=a.id) }}" method="post" style="display:inline">
+        <button type="submit" name="status" value="resolved">Resolve</button>
+      </form></td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>Open vulnerabilities</h2>
+  <table>
+    <tr><th>Severity</th><th>Title</th><th>Asset</th><th>CVE</th><th>Found</th><th>Action</th></tr>
+    {% for v in vulns %}
+    <tr>
+      <td class="sev-{{ v.severity }}">{{ v.severity }}</td>
+      <td>{{ v.title }}</td>
+      <td>{{ v.asset_name }}</td>
+      <td>{{ v.cve }}</td>
+      <td>{{ v.found_date }}</td>
+      <td><form action="{{ url_for('vuln_status', vuln_id=v.id) }}" method="post" style="display:inline">
+        <button type="submit" name="status" value="patched">Mark patched</button>
+      </form></td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>Patches pending</h2>
+  <table>
+    <tr><th>Patch</th><th>Asset</th><th>Due</th><th>Action</th></tr>
+    {% for p in patches %}
+    <tr>
+      <td>{{ p.title }}</td>
+      <td>{{ p.asset_name }}</td>
+      <td {% if p.due_date < summary.date %}class="sev-HIGH"{% endif %}>{{ p.due_date }}{% if p.due_date < summary.date %} (overdue){% endif %}</td>
+      <td><form action="{{ url_for('patch_status', patch_id=p.id) }}" method="post" style="display:inline">
+        <button type="submit" name="status" value="applied">Mark applied</button>
+      </form></td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>Assets ({{ assets|length }})</h2>
+  <table>
+    <tr><th>Name</th><th>Type</th><th>OS</th><th>Owner</th><th>IP</th><th>Criticality</th><th>Last seen</th></tr>
+    {% for a in assets %}
+    <tr><td>{{ a.name }}</td><td>{{ a.kind }}</td><td>{{ a.os }}</td><td>{{ a.owner }}</td><td>{{ a.ip }}</td><td>{{ a.criticality }}</td><td>{{ a.last_seen }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>Users &amp; MFA</h2>
+  <table>
+    <tr><th>Name</th><th>Role</th><th>MFA</th><th>Last login</th></tr>
+    {% for u in users %}
+    <tr><td>{{ u.name }}</td><td>{{ u.role }}</td><td {% if u.mfa=='no' %}class="sev-HIGH"{% endif %}>{{ u.mfa }}</td><td>{{ u.last_login }}</td></tr>
+    {% endfor %}
+  </table>
+  <h2>Recent backups</h2>
+  <table>
+    <tr><th>Asset</th><th>Date</th><th>Status</th><th>Size (GB)</th></tr>
+    {% for b in backups %}
+    <tr><td>{{ b.asset_name }}</td><td>{{ b.backup_date }}</td><td {% if b.status=='failed' %}class="sev-HIGH"{% endif %}>{{ b.status }}</td><td>{{ b.size_gb }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>Import alerts (mini-siem JSON)</h2>
+  <p class="sub">Paste a JSON list of alerts from Mini SIEM (type, severity, title, detail, source, ip, first_seen).</p>
+  <form action="{{ url_for('import_alerts') }}" method="post">
+    <textarea name="alerts_json" rows="4" placeholder='[{"type": "brute_force", "severity": "HIGH", "title": "...", "detail": "...", "source": "mini-siem", "ip": "203.0.113.45", "first_seen": "2026-12-08 10:15:02"}]'></textarea>
+    <button type="submit">Import</button>
+  </form>
+</div>
+
+<div class="signature">
+  <img src="{{ url_for('static', filename='signature.svg') }}" alt="Signature — KADIM Mohamed">
+  <p>BY: KADIM Mohamed</p>
+</div>
+</main>
+</body>
+</html>

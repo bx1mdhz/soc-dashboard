@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daily summary — SOC Dashboard</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+<h1>Daily SOC Summary <small>{{ summary.date }}</small></h1>
+<p><a href="{{ url_for('index') }}">← Back to dashboard</a> · <a href="{{ url_for('summary_md') }}">Download as Markdown</a></p>
+
+<div class="card">
+  <h2>{{ summary.company }}</h2>
+  <ul>
+    <li><strong>Open alerts:</strong> {{ summary.alerts_open }} ({{ summary.alerts_high }} HIGH, {{ summary.alerts_today }} today)</li>
+    <li><strong>Open vulnerabilities:</strong> {{ summary.vulns_open }} ({{ summary.vulns_high }} HIGH)</li>
+    <li><strong>Patches pending:</strong> {{ summary.patches_pending }} ({{ summary.patches_overdue }} overdue)</li>
+    <li><strong>Users without MFA:</strong> {{ summary.users_no_mfa }} / {{ summary.users }}</li>
+    <li><strong>Failed backups:</strong> {{ summary.backups_failed }}</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>Open HIGH alerts</h2>
+  <ul>
+    {% for a in alerts if a.severity == 'HIGH' and a.status == 'open' %}
+    <li>{{ a.title }} ({{ a.created_at }})</li>
+    {% else %}
+    <li>None. Good day.</li>
+    {% endfor %}
+  </ul>
+  <h2>Open HIGH vulnerabilities</h2>
+  <ul>
+    {% for v in vulns if v.severity == 'HIGH' %}
+    <li>{{ v.title }} — {{ v.asset_name }} ({{ v.cve }})</li>
+    {% else %}
+    <li>None.</li>
+    {% endfor %}
+  </ul>
+  <h2>Overdue patches</h2>
+  <ul>
+    {% for p in patches if p.due_date < summary.date %}
+    <li>{{ p.title }} — {{ p.asset_name }} (due {{ p.due_date }})</li>
+    {% else %}
+    <li>None.</li>
+    {% endfor %}
+  </ul>
+  <h2>Failed backups</h2>
+  <ul>
+    {% for b in backups if b.status == 'failed' %}
+    <li>{{ b.asset_name }} on {{ b.backup_date }}</li>
+    {% else %}
+    <li>None.</li>
+    {% endfor %}
+  </ul>
+  <h2>Recommended actions today</h2>
+  <ol>
+    <li>Fix HIGH vulnerabilities and overdue patches first.</li>
+    <li>Investigate every open HIGH alert.</li>
+    <li>Re-run failed backups and check users without MFA.</li>
+  </ol>
+</div>
+
+<div class="signature">
+  <img src="{{ url_for('static', filename='signature.svg') }}" alt="Signature — KADIM Mohamed">
+  <p>BY: KADIM Mohamed</p>
+</div>
+</main>
+</body>
+</html>
